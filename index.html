@@ -86,6 +86,13 @@ video{display:block;width:100%;height:100%;object-fit:cover}
 #bt #bk{background:#b02a20;color:#fff}
 #bt button:focus-visible{outline-offset:2px;outline-color:var(--k)}
 @media(max-height:480px){#fr{width:min(100%,calc((100dvh - 70px)*16/9))}#res{height:70px;padding:8px}#say{display:none}}
+/* 휴대폰 세로 화면: 세로 영상이 화면을 채우고 버튼은 아래쪽에 겹친다 */
+.po #fr{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto}
+.po #res{position:absolute;left:0;right:0;bottom:0;height:auto;padding:0 12px calc(18px + env(safe-area-inset-bottom,0px));display:block}
+.po #say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+.po #bt{flex-wrap:nowrap;opacity:.94}
+.po #bt button{flex:1 1 auto;min-height:52px;padding:0 6px;white-space:nowrap;font-size:clamp(14px,4vw,17px);box-shadow:0 4px 14px #0005}
+.po #un,.po #ld{bottom:104px}
 </style>
 <section id="st" aria-label="운세 결과" inert>
 <div id="fr"><video id="v" playsinline></video><span id="ld" role="status" hidden></span><button id="un" hidden>소리 켜고 다시 보기</button></div>
@@ -94,33 +101,34 @@ video{display:block;width:100%;height:100%;object-fit:cover}
 <script>
 {
 const D=[
-{n:'해',a:'양의 해가 밝았으니',b:'계좌도 양전할 운세로다',g:'대길',s:'linear-gradient(#f3c9a0,#fbeed6)',k:'#5a1a16',z:1379736},
-{n:'산',a:'올해의 귀인은 한 종목이 아니라',b:'분산투자에서 나타나리라',g:'길',s:'linear-gradient(#a9cdbb,#eef3df)',k:'#173f30',z:1373825},
-{n:'물',a:'물타기가 떠오르거든',b:'물부터 한 잔 마실지어다',g:'중길',s:'linear-gradient(#8fb4d6,#f0e6dc)',k:'#1c2f57',z:1388767},
-{n:'달',a:'떡국은 붇기 전에 먹고',b:'욕심도 붇기 전에 덜어내라',g:'대길',s:'linear-gradient(#141c3d,#3b3f74)',k:'#fbe9c4',z:1538380}];
+{n:'해',a:'양의 해가 밝았으니',b:'계좌도 양전할 운세로다',g:'대길',s:'linear-gradient(#f3c9a0,#fbeed6)',k:'#5a1a16'},
+{n:'산',a:'올해의 귀인은 한 종목이 아니라',b:'분산투자에서 나타나리라',g:'길',s:'linear-gradient(#a9cdbb,#eef3df)',k:'#173f30'},
+{n:'물',a:'물타기가 떠오르거든',b:'물부터 한 잔 마실지어다',g:'중길',s:'linear-gradient(#8fb4d6,#f0e6dc)',k:'#1c2f57'},
+{n:'달',a:'떡국은 붇기 전에 먹고',b:'욕심도 붇기 전에 덜어내라',g:'대길',s:'linear-gradient(#141c3d,#3b3f74)',k:'#fbe9c4'}];
 const $=i=>document.getElementById(i),st=$('st'),v=$('v'),T=[...document.querySelectorAll('.t')];
 const row=(y,o,c)=>`<g color="${c}">`+[-1,0,1,2,3,4,5].map(i=>`<use href="#w" x="${i*80+o-20}" y="${y}" width="80" height="44"/>`).join('')+'</g>';
 $('wv').innerHTML=row(206,0,'#6d8db8');
 $('wf').innerHTML=row(230,40,'#4f74a8')+row(256,0,'#3f639a')+row(282,40,'#34568b')+row(308,0,'#2b4a7c')+row(334,40,'#243f6d')+row(360,0,'#1e355e')+'<rect y="403" width="400" height="10" fill="#1e355e"/>';
 // 영상을 통째로 받아 두었다가 재생한다
-const got=[];let cur=-1;
-const get=i=>got[i]||=(async()=>{const r=await fetch(`f${i+1}.mp4`);if(!r.ok)throw 0;const rd=r.body.getReader(),ch=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;if(cur===i)$('ld').textContent=`쿠키 굽는 중 ${Math.min(99,n/D[i].z*100|0)}%`}
- D[i].u=URL.createObjectURL(new Blob(ch,{type:'video/mp4'}))})().catch(e=>{got[i]=null;throw e});
+const got={p:[],f:[]},U={p:[],f:[]};let cur=-1,m='f';
+const mode=()=>innerWidth/innerHeight<.72?'p':'f';
+const get=(i,k)=>got[k][i]||=(async()=>{const r=await fetch(`${k}${i+1}.mp4`);if(!r.ok)throw 0;const z=+r.headers.get('content-length')||2e6,rd=r.body.getReader(),ch=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;if(cur===i&&m===k)$('ld').textContent=`쿠키 굽는 중 ${Math.min(99,n/z*100|0)}%`}
+ U[k][i]=URL.createObjectURL(new Blob(ch,{type:'video/mp4'}))})().catch(e=>{got[k][i]=null;throw e});
 const play=async()=>{st.classList.remove('done');$('un').hidden=true;v.muted=false;v.currentTime=0;try{await v.play()}catch(e){if(e.name!=='NotAllowedError')return;v.muted=true;$('un').hidden=false;v.play().catch(()=>{})}};
-const pick=async i=>{cur=i;const d=D[i],r=T[i].getBoundingClientRect();
+const pick=async i=>{cur=i;const k=m=mode();st.classList.toggle('po',k==='p');const d=D[i],r=T[i].getBoundingClientRect();
  st.style.setProperty('--c',`inset(${r.top}px ${innerWidth-r.right}px ${innerHeight-r.bottom}px ${r.left}px)`);st.style.setProperty('--s',d.s);st.style.setProperty('--k',d.k);
- st.classList.remove('done');$('say').innerHTML='&nbsp;<br>&nbsp;';$('un').hidden=true;$('cp').textContent='문구 복사';v.removeAttribute('src');v.poster=`f${i+1}.jpg`;v.load();
+ st.classList.remove('done');$('say').innerHTML='&nbsp;<br>&nbsp;';$('un').hidden=true;$('cp').textContent='문구 복사';v.removeAttribute('src');v.poster=`${k}${i+1}.jpg`;v.load();
  st.offsetWidth;st.classList.add('on');st.inert=false;document.querySelector('main').inert=true;$('bk').focus({preventScroll:true});
- if(!d.u){$('ld').textContent='쿠키 굽는 중';$('ld').hidden=false;try{await get(i)}catch{if(cur===i)$('ld').textContent='영상을 불러오지 못했어요. 다시 보기를 눌러 주세요';return}}
- if(cur!==i)return;$('ld').hidden=true;v.src=d.u;play()};
+ if(!U[k][i]){$('ld').textContent='쿠키 굽는 중';$('ld').hidden=false;try{await get(i,k)}catch{if(cur===i)$('ld').textContent='영상을 불러오지 못했어요. 다시 보기를 눌러 주세요';return}}
+ if(cur!==i||m!==k)return;$('ld').hidden=true;v.src=U[k][i];play()};
 const show=()=>{if(cur<0||st.classList.contains('done'))return;const d=D[cur];$('say').innerHTML=`${d.a}<br>${d.b}`;st.classList.add('done');T[cur].querySelector('.seal').textContent=d.g};
 const back=()=>{if(cur<0)return;const i=cur;cur=-1;v.pause();st.classList.remove('on');st.inert=true;document.querySelector('main').inert=false;T[i].focus({preventScroll:true});
  const s=T[i].querySelector('.seal');if(s.textContent&&!matchMedia('(prefers-reduced-motion:reduce)').matches)s.animate([{transform:'scale(2.2)',opacity:0},{transform:'scale(.94)',opacity:1,offset:.7},{transform:'none',opacity:1}],{duration:380,delay:450,easing:'cubic-bezier(.5,0,.8,.4)',fill:'backwards'})};
 T.forEach((b,i)=>b.addEventListener('click',()=>pick(i)));
 v.addEventListener('timeupdate',()=>v.currentTime>8.2&&show());v.addEventListener('ended',show);
-$('bk').onclick=back;$('ag').onclick=()=>D[cur].u?play():pick(cur);$('un').onclick=play;
+$('bk').onclick=back;$('ag').onclick=()=>U[m][cur]&&m===mode()?play():pick(cur);$('un').onclick=play;
 $('cp').onclick=async e=>{const d=D[cur];show();try{await navigator.clipboard.writeText(`2027 내 투자 운세 (${d.n}, ${d.g})\n${d.a}\n${d.b}`);e.target.textContent='복사했어요'}catch{e.target.textContent='복사가 안 돼요'}};
 addEventListener('keydown',e=>e.key==='Escape'&&back());
-(async()=>{for(let i=0;i<4;i++)try{await get(i)}catch{}})();
+(async()=>{for(let i=0;i<4;i++)try{await get(i,mode())}catch{}})();
 }
 </script></body></html>
